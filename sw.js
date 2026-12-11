@@ -1,5 +1,5 @@
-const C='order-app-v4';
-const ASSETS=['./','index.html','manifest.json',
+const C='order-app-v10';
+const ASSETS=['./','index.html','manifest.json','favicon.ico','favicon-32.png','favicon-48.png','apple-touch-icon.png','icon-192.png','icon-512.png',
 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
