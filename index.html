@@ -41,6 +41,13 @@ small{color:var(--mut)}
 .ck{width:24px;height:24px;accent-color:var(--t);flex:none;pointer-events:none;margin:0}
 .opt .k{flex:1}.opt .k div{font-size:12px;color:var(--mut)}
 .ol{display:flex;gap:10px;margin-top:8px}.ol>div{flex:1}
+.th{width:72px;height:72px;object-fit:cover;border-radius:12px;display:none;flex:none;border:1px solid var(--line)}
+.seg{display:flex;gap:6px;margin:10px 0}.seg button{flex:1;padding:9px 4px;border:2px solid var(--line);border-radius:12px;background:#fff;font:500 13px Poppins;color:var(--mut)}.seg button.on{border-color:var(--t);background:#E8F5F6;color:var(--t);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 8px #2b24330f;cursor:pointer}
+.pc img{width:100%;aspect-ratio:1;object-fit:cover;background:#F3ECE5;display:block}
+.pc .bd{padding:8px 10px}.pc .sm{font-size:12px;color:var(--mut)}
+.tag{font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600}.tr{background:#DCFCE7;color:#166534}.tf{background:#FEF3C7;color:#92400E}
 .la{text-align:right;font-weight:600;color:var(--m);margin-top:8px;font-size:14px}.pr{font-weight:600;text-align:right}.pr small{display:block;font-weight:400;font-size:11px}
 .stp{display:flex;align-items:center;gap:6px}.stp input{text-align:center;font-weight:600}
 button.q{width:44px;height:44px;flex:none;border-radius:14px;border:2px solid var(--t);background:#fff;color:var(--t);font:600 22px Poppins}
@@ -68,7 +75,8 @@ details{padding:6px 0;border-top:1px solid #F3ECE5}summary{font-size:13px}
 
 <section id="t-order">
  <div class="card" id="nodata" style="background:#fef3c7" hidden>Loading products from Google Sheet… Open the app with internet once. If this stays, go to Data &amp; QR and tap Sync now.</div>
- <div class="ban" style="margin-bottom:12px"><div><small>Ready to take an order</small><div style="font-size:21px;font-weight:700">Scan design QR</div></div><div><button class="b" style="background:#fff;color:var(--t);margin:0" onclick="openScan('item')">📷 Scan</button> <button class="b g" style="margin:0" onclick="itemDialog('','')">Type no.</button></div></div>
+ <div class="ban" style="margin-bottom:6px"><div><small>Ready to take an order</small><div style="font-size:21px;font-weight:700">Scan design QR</div></div><div><button class="b" style="background:#fff;color:var(--t);margin:0" onclick="openScan('item')">📷 Scan</button> <button class="b g" style="margin:0" onclick="itemDialog('','')">Type no.</button></div></div>
+ <small id="imgnote" style="display:block;margin:0 4px 12px"></small>
  <div class="card">
   <b>Items</b>
   <table id="items"></table>
@@ -92,6 +100,17 @@ details{padding:6px 0;border-top:1px solid #F3ECE5}summary{font-size:13px}
   <button class="b g" onclick="saveOrder('save')">Save</button>
   <button class="b g" onclick="clearOrder()">Clear</button>
  </div>
+</section>
+
+<section id="t-stock" hidden>
+ <div class="card">
+  <input id="cq" placeholder="Search design no" oninput="drawCatalog(true)">
+  <div class="seg"><button data-f="all" class="on" onclick="setF('all')">All</button><button data-f="ready" onclick="setF('ready')">Ready stock</button><button data-f="fwd" onclick="setF('fwd')">Forward order</button></div>
+  <select id="cc" onchange="drawCatalog(true)"></select>
+  <small id="ccount"></small>
+ </div>
+ <div class="grid" id="cgrid"></div>
+ <div style="text-align:center"><button class="b g" id="cmore" onclick="drawCatalog(false)">Show more</button></div>
 </section>
 
 <section id="t-orders" hidden>
@@ -134,6 +153,7 @@ details{padding:6px 0;border-top:1px solid #F3ECE5}summary{font-size:13px}
 
 <nav>
  <button class="on" data-t="order">Order</button>
+ <button data-t="stock">Catalog</button>
  <button data-t="orders">Orders</button>
  <button data-t="rep">Reports</button>
  <button data-t="cat">Data &amp; QR</button>
@@ -178,8 +198,8 @@ const sum=a=>a.reduce((t,i)=>t+amt(i),0);
 // ---- tabs / status
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
- ['order','orders','rep','cat'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t);
- render();
+ ['order','orders','stock','rep','cat'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.t);
+ render();if(b.dataset.t=='stock')drawCatalog(true);
 });
 function net(){$('st').textContent=navigator.onLine?'● Online':'○ Offline'}
 addEventListener('online',net);addEventListener('offline',net);net();
@@ -344,18 +364,19 @@ function drawCards(){
  $('mcards').innerHTML=!no?'<small>Scan a QR or type a design number</small>':!m.length?'<small style="color:#dc2626">Design not found. Sync the data again.</small>':
  '<div style="font-weight:600;margin-top:10px">Tick the categories the customer wants</div>'+m.map(p=>{
   const e=eff(p),c=cat(p.cat)||{name:'?'},s=SEL[p.id];
-  return `<div class="opt ${s?'on':''}"><div class="oh" onclick="tog('${p.id}')"><input type="checkbox" class="ck" ${s?'checked':''} tabindex="-1" aria-label="${esc(c.name)}"><div class="k"><b>${esc(c.name==e.size?e.size:c.name+' · '+e.size)}</b><div>${e.pcs} pcs per set · ₹${e.price} per pc${p.ready?' · ready '+p.ready:''}</div></div><div class="pr">₹${rn(e.pcs*e.price)}<small>per set</small></div></div>`+
+  return `<div class="opt ${s?'on':''}"><div class="oh" onclick="tog('${p.id}')"><input type="checkbox" class="ck" ${s?'checked':''} tabindex="-1" aria-label="${esc(c.name)}"><img class="th" data-pid="${p.id}" alt=""><div class="k"><b>${esc(c.name==e.size?e.size:c.name+' · '+e.size)}</b><div>${e.pcs} pcs per set · ₹${e.price} per pc${rem(p)>0?' · ready '+rem(p):' · forward order'}</div></div><div class="pr">₹${rn(e.pcs*e.price)}<small>per set</small></div></div>`+
   (s?`<div class="ol"><div><label>Sets</label><div class="stp"><button class="q" onclick="chgQ('${p.id}',-1)">-</button><input id="q-${p.id}" type="number" inputmode="numeric" value="${s.sets}" oninput="setQ('${p.id}',this.value)"><button class="q" onclick="chgQ('${p.id}',1)">+</button></div></div><div><label>Rate ₹ / pc</label><input type="number" inputmode="decimal" value="${s.rate}" oninput="setR('${p.id}',this.value)"></div></div><div class="la" id="la-${p.id}"></div>`:'')+'</div>'}).join('');
+ m.forEach(p=>idbGet(p.id).then(u=>{const el=document.querySelector('img[data-pid="'+p.id+'"]');if(el&&u){el.src=u;el.style.display='block'}}));
  sumSel();
 }
 function setQ(id,v){SEL[id].sets=+v||0;sumSel()}
 function setR(id,v){SEL[id].rate=+v||0;sumSel()}
 function chgQ(id,d){SEL[id].sets=Math.max(1,(+SEL[id].sets||1)+d);$('q-'+id).value=SEL[id].sets;sumSel()}
 function sumSel(){
- let n=0,sets=0,pcs=0,amt=0;
+ let n=0,sets=0,pcs=0,amt=0,fw=0;
  Object.keys(SEL).forEach(id=>{const p=DB.prods.find(x=>x.id==id);if(!p)return;const s=SEL[id],e=eff(p),a=s.sets*e.pcs*s.rate;
-  n++;sets+=s.sets;pcs+=s.sets*e.pcs;amt+=a;const el=$('la-'+id);if(el)el.textContent=s.sets+' sets · '+s.sets*e.pcs+' pcs = ₹'+rn(a)});
- $('msum').textContent=n?(n>1?n+' categories · ':'')+sets+' sets · '+pcs+' pcs · ₹'+rn(amt):'';
+  const f=Math.max(0,s.sets-Math.max(0,rem(p)));fw+=f;n++;sets+=s.sets;pcs+=s.sets*e.pcs;amt+=a;const el=$('la-'+id);if(el)el.textContent=s.sets+' sets · '+s.sets*e.pcs+' pcs = ₹'+rn(a)+(f?' · '+f+' forward':'')});
+ $('msum').textContent=n?(n>1?n+' categories · ':'')+sets+' sets · '+pcs+' pcs · ₹'+rn(amt)+(fw?' ('+fw+' sets forward order)':''):'';
  $('madd').textContent=n>1?'Add '+n+' items to order':'Add to order';
 }
 function addItem(){
@@ -370,10 +391,10 @@ function addItem(){
 function chg(i,f){const v=prompt(f=='sets'?'Sets':'Rate ₹ per pc',cart[i][f]);if(v!==null&&+v>0){cart[i][f]=+v;save('cart',cart);render()}}
 function rm(i){cart.splice(i,1);save('cart',cart);render()}
 function render(){
- $('nodata').hidden=DB.prods.length>0;
+ $('nodata').hidden=DB.prods.length>0;const sp=cartSplit();
  $('items').innerHTML=cart.length?'<tr><th>Design</th><th>Sets</th><th>Rate</th><th>Amount</th><th></th></tr>'+
  cart.map((i,n)=>`<tr><td><b>${esc(i.d)}</b><br><small>${esc(i.cat)} · ${esc(i.size)}</small></td>
- <td onclick="chg(${n},'sets')"><u>${i.sets}</u><br><small>${i.sets*i.pcs} pcs</small></td>
+ <td onclick="chg(${n},'sets')"><u>${i.sets}</u><br><small>${i.sets*i.pcs} pcs${sp[n]?' · <b style="color:#92400E">'+sp[n]+' forward</b>':''}</small></td>
  <td onclick="chg(${n},'rate')"><u>${i.rate}</u></td><td>${amt(i)}</td><td onclick="rm(${n})">✕</td></tr>`).join(''):
  '<tr><td>Scan a design QR to add items</td></tr>';
  $('total').textContent='Total: ₹'+sum(cart);
@@ -394,8 +415,9 @@ function saveOrder(act){
  if($('wa').value.replace(/\D/g,'').length<10)return alert('WhatsApp number needs 10 digits');
  if(!localStorage.getItem('who')){const w=prompt('Your name (saved on this phone, shown in the order record):');if(w)localStorage.setItem('who',w.trim())}
  const v=k=>$(k).value.trim();
+ const sp=cartSplit(),fitems=cart.map((i,k)=>Object.assign({},i,{fwd:sp[k]}));
  const o={id:newId(),date:today(),at:new Date().toISOString(),ddate:$('ddate').value,shop:v('shop'),trans:v('trans'),agent:v('agent'),
-  name:v('cname'),city:v('city'),wa:v('wa'),email:v('email'),items:cart,total:sum(cart),by:localStorage.getItem('who')||'',sent:false};
+  name:v('cname'),city:v('city'),wa:v('wa'),email:v('email'),items:fitems,total:sum(cart),by:localStorage.getItem('who')||'',sent:false};
  orders.unshift(o);save('orders',orders);
  cart=[];save('cart',cart);FIELDS.forEach(i=>$(i).value='');
  render();pushOrders(false);
@@ -428,6 +450,33 @@ function printOrder(n){
  document.body.classList.remove('pl');print();
 }
 
+// ---- stock view: ready vs forward (works offline from saved data)
+let SOLD=load('sold',{});
+const localSold=pid=>orders.filter(o=>!o.sent).reduce((t,o)=>t+o.items.filter(i=>i.pid==pid).reduce((a,i)=>a+i.sets,0),0);
+const rem=p=>(p.ready||0)-(SOLD[p.id]||0)-localSold(p.id);
+function cartSplit(){const used={};return cart.map(i=>{const p=DB.prods.find(x=>x.id==i.pid),a=Math.max(0,(p?rem(p):0)-(used[i.pid]||0)),f=Math.max(0,i.sets-a);used[i.pid]=(used[i.pid]||0)+i.sets-f;return f})}
+async function loadSold(){
+ const url=orderUrl();if(!url||!navigator.onLine)return;
+ try{const r=await fetch(url+'?action=sold&key='+encodeURIComponent(ORDER_KEY));const j=await r.json();
+  if(j.ok){SOLD=j.sold||{};save('sold',SOLD);if($('t-stock')&&!$('t-stock').hidden)drawCatalog(true)}}catch(e){}
+}
+let CATF='all',CATN=0;
+function setF(f){CATF=f;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.f==f));drawCatalog(true)}
+function drawCatalog(reset){
+ if(!$('cgrid'))return;
+ if(reset){const v=$('cc').value;$('cc').innerHTML='<option value="">All categories</option>'+DB.cats.map(c=>`<option value="${esc(c.id)}">${esc(catLabel(c))}</option>`).join('');$('cc').value=v}
+ const q=($('cq').value||'').trim().toLowerCase(),c=$('cc').value;
+ const L=DB.prods.filter(p=>(!c||p.cat==c)&&(!q||p.no.toLowerCase().includes(q))&&(CATF=='all'||(CATF=='ready'?rem(p)>0:rem(p)<=0))).sort((a,b)=>numSort(a.no,b.no));
+ if(reset)CATN=0;
+ const part=L.slice(CATN,CATN+40);
+ if(reset)$('cgrid').innerHTML='';
+ $('cgrid').insertAdjacentHTML('beforeend',part.map(p=>{const e=eff(p),cc=cat(p.cat)||{name:'?'},r=rem(p);
+  return `<div class="pc" onclick="itemDialog('${esc(p.no)}','${esc(p.cat)}')"><img data-cp="${p.id}" alt=""><div class="bd"><b>${esc(p.no)}</b> <span class="tag ${r>0?'tr':'tf'}">${r>0?'Ready '+r:'Forward'}</span><div class="sm">${esc(cc.name==e.size?e.size:cc.name+' · '+e.size)}</div><div class="sm">₹${rn(e.pcs*e.price)} per set</div></div></div>`}).join(''));
+ part.forEach(p=>idbGet(p.id).then(u=>{const el=document.querySelector('img[data-cp="'+p.id+'"]');if(el&&u)el.src=u}));
+ CATN+=part.length;$('cmore').style.display=CATN<L.length?'inline-block':'none';
+ $('ccount').textContent=L.length+' designs shown';
+}
+
 // ---- upload orders to Google Sheet (queued while offline)
 let pushing=false;
 async function pushOrders(manual){
@@ -444,30 +493,42 @@ async function pushOrders(manual){
    if(j.ok){o.sent=true;o.srv=j.orderId||'';ok++}else{fail=j.error||'rejected';break}
   }catch(e){fail='no connection';break}
  }
- pushing=false;save('orders',orders);renderOrders();
+ pushing=false;save('orders',orders);renderOrders();if(ok)loadSold();
  if(manual)alert(fail?'Upload stopped ('+fail+'). '+ok+' uploaded.':(ok?ok+' order(s) uploaded.':'Nothing pending.'));
 }
 
 
 // ---- product pictures (saved on the phone for the PDF)
-const idb=new Promise(r=>{try{const q=indexedDB.open('kc',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const idb=new Promise(r=>{try{const q=indexedDB.open('kc2',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 const idbGet=async k=>{const d=await idb;return d?new Promise(r=>{const q=d.transaction('img').objectStore('img').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}):null};
 const idbPut=async(k,v)=>{const d=await idb;if(d)d.transaction('img','readwrite').objectStore('img').put(v,k)};
+const shrink=u=>new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,260/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',0.82))};i.onerror=()=>r(null);i.src=u});
+async function imgNote(){
+ const el=$('imgnote');if(!el)return;
+ const w=DB.prods.filter(p=>p.img);if(!w.length){el.textContent='';return}
+ let n=0;for(const p of w)if(await idbGet(p.id))n++;
+ el.textContent=n==w.length?'Product pictures ready for offline use ('+n+')':'Product pictures: '+n+' of '+w.length+' saved. Connect to Wi-Fi and keep the app open to finish.';
+ el.style.color=n==w.length?'#0A5B63':'#b45309';
+}
+let imgBusy=false;
 async function syncImages(){
- const url=orderUrl();if(!url||!navigator.onLine||!DB.prods.length)return;
+ const url=orderUrl();if(!url||!navigator.onLine||!DB.prods.length||imgBusy)return;
+ imgBusy=true;
  const withImg=DB.prods.filter(p=>p.img),need=[];
  for(const p of withImg)if(!(await idbGet(p.id)))need.push(p);
- let done=withImg.length-need.length;const st=$('istat');
- for(let i=0;i<need.length;i+=12){
-  const b=need.slice(i,i+12);
+ const st=$('istat');let done=withImg.length-need.length;
+ for(let i=0;i<need.length;i+=10){
+  const b=need.slice(i,i+10);
   try{
    const r=await fetch(url+'?action=img&key='+encodeURIComponent(ORDER_KEY)+'&ids='+b.map(p=>p.img).join(','));
    const j=await r.json();if(!j.ok)throw new Error(j.error);
-   for(const p of b)if(j.imgs[p.img]){await idbPut(p.id,j.imgs[p.img]);done++}
+   let got=0;
+   for(const p of b)if(j.imgs[p.img]){const u=await shrink(j.imgs[p.img]);if(u){await idbPut(p.id,u);done++;got++}}
+   if(!got&&j.err)throw new Error('Drive could not give the pictures: '+j.err);
    st.textContent='Product pictures saved: '+done+' of '+withImg.length;
-  }catch(e){st.textContent='Pictures: '+e.message;return}
+  }catch(e){st.textContent='Pictures: '+e.message;break}
  }
- st.textContent='Product pictures saved: '+done+' of '+withImg.length+' (used in the PDF)';
+ imgBusy=false;imgNote();
 }
 async function transferMain(){
  const url=orderUrl(),rk=localStorage.getItem('rk')||'';
@@ -498,7 +559,7 @@ async function loadReport(){
  try{
   const r=await fetch(url+'?action=report&rkey='+encodeURIComponent(rk)+'&from='+$('rf').value+'&to='+$('rt').value);
   const j=await r.json();if(!j.ok)throw new Error(j.error);
-  REP=j;save('rep',j);$('rmsg').textContent='Updated '+new Date().toLocaleTimeString();showReport();
+  REP=j;save('rep',j);$('rmsg').textContent='Updated '+new Date().toLocaleTimeString();showReport();imgNote();
  }catch(e){$('rmsg').textContent='Failed: '+e.message}
 }
 function showReport(){
@@ -535,16 +596,16 @@ async function makePDF(o){
  d.setFontSize(16);d.text('Order '+o.id,14,42);d.setFontSize(10);
  const L=[['Shop',o.shop+(o.city?', '+o.city:'')],['Contact',[o.name,o.wa].filter(Boolean).join('  ')],['Email',o.email],['Transport',o.trans],['Agent',o.agent],['Order date',o.date],['Expected dispatch',o.ddate||'-']].filter(r=>r[1]);
  let yy=50;L.forEach(r=>{d.text(r[0]+': '+r[1],14,yy);yy+=5.5});
- d.autoTable({startY:yy+2,theme:'grid',styles:{fontSize:9,valign:'middle',minCellHeight:18},headStyles:{fillColor:[14,124,134]},footStyles:{fillColor:[230,230,230],textColor:0},
-  columnStyles:{0:{cellWidth:20}},
+ d.autoTable({startY:yy+2,theme:'grid',styles:{fontSize:9,valign:'middle',minCellHeight:26},headStyles:{fillColor:[14,124,134]},footStyles:{fillColor:[230,230,230],textColor:0},
+  columnStyles:{0:{cellWidth:26}},
   head:[['Photo','Design','Category','Size','Sets','Pcs','Rate','Amount']],
-  body:o.items.map(i=>['',i.d,i.cat,i.size,i.sets,i.sets*i.pcs,i.rate,amt(i)]),
+  body:o.items.map(i=>['',i.d,i.cat,i.size,i.fwd?i.sets+' ('+(i.sets-i.fwd)+' ready, '+i.fwd+' forward)':i.sets,i.sets*i.pcs,i.rate,amt(i)]),
   foot:[['','','','Total',totSets(o),totPcs(o),'','Rs. '+o.total]],
   didDrawCell:h=>{const u=h.section=='body'&&h.column.index==0&&imgs[h.row.index];
-   if(u){try{d.addImage(u,/^data:image\/png/.test(u)?'PNG':'JPEG',h.cell.x+1,h.cell.y+1,16,16)}catch(e){}}}});
+   if(u){try{const q=d.getImageProperties(u),k=Math.min(22/q.width,22/q.height),w=q.width*k,hh=q.height*k;d.addImage(u,'JPEG',h.cell.x+(h.cell.width-w)/2,h.cell.y+(h.cell.height-hh)/2,w,hh)}catch(e){}}}});
  return d;
 }
-const msg=o=>`*KREATIVE COTTON — ORDER (${o.id})*\nParty: ${o.shop} (${o.city})\n${o.name?'Name: '+o.name+'\n':''}Phone: ${o.wa}\nTransport: ${o.trans}\n\n`+o.items.map(i=>`• *D.No. ${i.d}* (${i.cat} ${i.size}) — ${i.sets} Set${i.sets>1?'s':''} @ ₹${i.rate}/pc = ₹${i.pcs*i.rate} per set`).join('\n')+`\n\n*${o.items.length>1?'Grand ':''}Total: ₹${o.total}*\nExpected dispatch: ${o.ddate||'-'}\n\nThank you for shopping with *Kreative Cotton*\n_Customer service is our top priority. If you need anything at all, just message us here and we will be happy to help._`;
+const msg=o=>`*KREATIVE COTTON — ORDER (${o.id})*\nParty: ${o.shop} (${o.city})\n${o.name?'Name: '+o.name+'\n':''}Phone: ${o.wa}\nTransport: ${o.trans}\n\n`+o.items.map(i=>`• *D.No. ${i.d}* (${i.cat} ${i.size}) — ${i.sets} Set${i.sets>1?'s':''}${i.fwd?' ('+i.fwd+' forward order)':''} @ ₹${i.rate}/pc = ₹${i.pcs*i.rate} per set`).join('\n')+`\n\n*${o.items.length>1?'Grand ':''}Total: ₹${o.total}*\nExpected dispatch: ${o.ddate||'-'}\n\nThank you for shopping with *Kreative Cotton*\n_Customer service is our top priority. If you need anything at all, just message us here and we will be happy to help._`;
 async function pdfOrder(n){const o=orders[n],d=await makePDF(o);if(d)d.save(o.id+'.pdf')}
 async function shareOrder(n){
  const o=orders[n],d=await makePDF(o);if(!d)return;
@@ -579,8 +640,8 @@ function backup(){dl('backup.json',JSON.stringify({db:DB,orders}),'application/j
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 $('gs').value=localStorage.getItem('gs')||DEFAULT_SHEET;$('ou').value=orderUrl();$('rk').value=localStorage.getItem('rk')||'';
-$('rt').value=today();$('rf').value=new Date(Date.now()-29*864e5).toISOString().slice(0,10);showReport();syncSheet(true).finally(()=>syncImages());pushOrders(false);
-addEventListener('online',()=>{syncSheet(true);pushOrders(false)});
+$('rt').value=today();$('rf').value=new Date(Date.now()-29*864e5).toISOString().slice(0,10);showReport();syncSheet(true).finally(()=>syncImages());pushOrders(false);loadSold();
+addEventListener('online',()=>{syncSheet(true);pushOrders(false);loadSold()});
 </script>
 </body>
 </html>
