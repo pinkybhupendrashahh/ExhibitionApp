@@ -1,14 +1,10 @@
-const C='order-app-v13';
-const ASSETS=['./','index.html','manifest.json','favicon.ico','favicon-32.png','favicon-48.png','apple-touch-icon.png','icon-192.png','icon-512.png',
-'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
-'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js',
-'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
-'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(ASSETS.map(a=>c.add(a).catch(()=>{})))));self.skipWaiting()});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x))))));
-self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET'||e.request.url.includes('docs.google.com'))return;
- e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r})
- .catch(()=>caches.match(e.request).then(m=>m||caches.match('index.html'))));
-});
+const APP='kc-app-10',PHOTOS='kc-photos';
+const FILES=['./','index.html','manifest.json','logo.jpg','icon.png','favicon.png','jspdf.min.js'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES)))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==APP&&x!==PHOTOS).map(x=>caches.delete(x)))).then(()=>clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
+ const photo=u.hostname==='lh3.googleusercontent.com';
+ if(!photo&&u.origin!==location.origin&&u.hostname!=='cdnjs.cloudflare.com')return;
+ e.respondWith(caches.open(photo?PHOTOS:APP).then(async c=>{const hit=await c.match(r,{ignoreVary:true});
+  const net=()=>fetch(r).then(x=>{if(x.ok)c.put(r,x.clone());return x});
+  if(hit){if(!photo)e.waitUntil(net().catch(()=>{}));return hit}return net()}))});

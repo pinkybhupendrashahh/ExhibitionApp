@@ -1,0 +1,10 @@
+const APP='kc-app-1',PHOTOS='kc-photos';
+const FILES=['./','index.html','manifest.json','logo.jpg','icon.png','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES)))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==APP&&x!==PHOTOS).map(x=>caches.delete(x)))).then(()=>clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
+ const photo=u.hostname==='lh3.googleusercontent.com';
+ if(!photo&&u.origin!==location.origin&&u.hostname!=='cdnjs.cloudflare.com')return;
+ e.respondWith(caches.open(photo?PHOTOS:APP).then(async c=>{const hit=await c.match(r,{ignoreVary:true});
+  const net=()=>fetch(r).then(x=>{if(x.ok)c.put(r,x.clone());return x});
+  if(hit){if(!photo)e.waitUntil(net().catch(()=>{}));return hit}return net()}))});
