@@ -23,7 +23,8 @@ small{color:#76606f}#bar{position:fixed;left:10px;right:10px;bottom:calc(10px + 
 <nav id="nav"></nav></header><main id="app"></main><button id="bar" class="pri" onclick="go('cart')" hidden></button>
 <div id="zoom" hidden></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbzvHgX-TC9bt5ST447VyMGwgB_JsBPaC5AmwOqT5g-Nu2SEoECveZl77mGWqtFQu6A/exec';
+const API='https://script.google.com/macros/s/AKfycbzmDbAjd8-v-0b2Drq30jVY7p608u7Mq-vWEXeage4F1ufxdv8AHBuZNNS-KHiA_b4Q9g/exec';
+//const API='https://script.google.com/macros/s/AKfycbzvHgX-TC9bt5ST447VyMGwgB_JsBPaC5AmwOqT5g-Nu2SEoECveZl77mGWqtFQu6A/exec';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('kc_'+k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem('kc_'+k,JSON.stringify(v))}catch(e){alert('Phone storage is full. This was not saved.')}};
@@ -73,10 +74,11 @@ function addedV(){const L=Object.keys(cart).map(id=>data.prods.find(p=>p.id===id
  $('#added').innerHTML=L.length?'<h3>Added to this order</h3>'+L.map(p=>`<div class="box opt"><div style="flex:1"><b>${esc(p.design)}</b><br><small>${esc(cat(p).name)}, ${esc(size(p))}: ${cart[p.id]} sets x ${pcs(p)} pcs x Rs.${rates[p.id]??p.price}</small></div><button onclick="drop('${p.id}')" aria-label="Remove">×</button></div>`).join(''):''}
 function chips(){if(view==='design')return;const L=data.prods.filter(p=>view==='ready'?p.sets>0:p.sets<=0);
  $('#chips').innerHTML=[{id:'',name:'All'},...data.cats].map(c=>{const n=c.id?L.filter(p=>p.cat===c.id).length:L.length;return n?`<button class="${catf===c.id?'on':''}" onclick="catf='${c.id}';shown=24;chips();showList()">${esc(c.name)} (${n})</button>`:''}).join('')}
+function cancelOrder(){if(!confirm('Cancel this order? All selected designs and customer details will be cleared.'))return;cart={};rates={};form={};save('cart',cart);save('rates',rates);save('form',form);go('ready')}
 function setF(k,v){form[k]=v;save('form',form)}
 function cartV(){const L=Object.keys(cart).map(id=>data.prods.find(p=>p.id===id)).filter(Boolean);
  const f=(k,l,t='text')=>`<label>${l}<input type="${t}" value="${esc(form[k])}" oninput="setF('${k}',this.value)"></label>`;
- $('#app').innerHTML=L.length?`<div class="grid">${L.map(card).join('')}</div><h3>Customer details</h3><div class="box">${f('name','Customer name (optional)')}${f('shop','Shop name')}${f('city','City')}${f('due','Expected delivery date','date')}${f('wa','WhatsApp number','tel')}${f('transport','Transport (optional)')}${f('agent','Agent (optional)')}<button class="pri" onclick="place()">Place order</button></div>`:'<p>No designs added yet.</p>'}
+ $('#app').innerHTML=L.length?`<div class="grid">${L.map(card).join('')}</div><h3>Customer details</h3><div class="box">${f('name','Customer name (optional)')}${f('shop','Shop name')}${f('city','City')}${f('due','Expected delivery date','date')}${f('wa','WhatsApp number','tel')}${f('transport','Transport (optional)')}${f('agent','Agent (optional)')}<div class="row"><button class="pri" onclick="place()">Place order</button><button onclick="cancelOrder()">Cancel order</button></div></div>`:'<p>No designs added yet.</p>'}
 function place(){const g=k=>(form[k]||'').trim();let wa=g('wa').replace(/\D/g,'');if(wa.length===10)wa='91'+wa;
  if(!g('shop')||!g('city')||!g('due')||wa.length<12)return alert('Enter shop name, city, delivery date and a 10 digit WhatsApp number.');
  const items=Object.keys(cart).map(id=>{const p=data.prods.find(x=>x.id===id);return p&&{pid:id,design:p.design,cat:cat(p).name,size:size(p),sets:cart[id],pcs:pcs(p),price:rates[id]??p.price,type:p.sets>0?'Ready':'Forward'}}).filter(Boolean);

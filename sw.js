@@ -1,4 +1,4 @@
-const APP='kc-app-10',PHOTOS='kc-photos';
+const APP='kc-app-11',PHOTOS='kc-photos';
 const FILES=['./','index.html','manifest.json','logo.jpg','icon.png','favicon.png','jspdf.min.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==APP&&x!==PHOTOS).map(x=>caches.delete(x)))).then(()=>clients.claim())));
